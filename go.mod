@@ -1,4 +1,4 @@
-module github.com/madeinheaven91/memedb
+module github.com/madeinheaven91/sohra_bot
 
 go 1.25.8
 

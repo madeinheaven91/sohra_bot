@@ -8,11 +8,11 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
-	"github.com/madeinheaven91/memedb/common/config"
-	"github.com/madeinheaven91/memedb/internal/dao"
-	"github.com/madeinheaven91/memedb/internal/entities"
-	"github.com/madeinheaven91/memedb/internal/handlers"
-	"github.com/madeinheaven91/memedb/internal/usecases"
+	"github.com/madeinheaven91/sohra_bot/common/config"
+	"github.com/madeinheaven91/sohra_bot/internal/dao"
+	"github.com/madeinheaven91/sohra_bot/internal/entities"
+	"github.com/madeinheaven91/sohra_bot/internal/handlers"
+	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )

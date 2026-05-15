@@ -1,6 +1,6 @@
 services:
   bot:
-    container_name: memedb-bot
+    container_name: sohra-bot
     build:
       context: .
       dockerfile: ./Dockerfile
@@ -15,7 +15,7 @@ services:
     tty: true
 
   postgres:
-    container_name: memedb-pg
+    container_name: sohra-pg
     image: postgres
     ports:
       - "5432:5432"
@@ -30,7 +30,7 @@ services:
     restart: unless-stopped
 
   pgadmin:
-    container_name: memedb-pgadmin
+    container_name: sohra-pgadmin
     image: dpage/pgadmin4
     depends_on:
       - postgres

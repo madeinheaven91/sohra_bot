@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/madeinheaven91/memedb/internal/dao"
-	"github.com/madeinheaven91/memedb/internal/entities"
+	"github.com/madeinheaven91/sohra_bot/internal/dao"
+	"github.com/madeinheaven91/sohra_bot/internal/entities"
 	"gorm.io/gorm"
 )
 

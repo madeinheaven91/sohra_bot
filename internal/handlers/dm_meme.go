@@ -10,7 +10,7 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
-	"github.com/madeinheaven91/memedb/internal/usecases"
+	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
 
 type pendingMeme struct {

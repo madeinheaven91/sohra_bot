@@ -7,8 +7,8 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
-	"github.com/madeinheaven91/memedb/internal/entities"
-	"github.com/madeinheaven91/memedb/internal/usecases"
+	"github.com/madeinheaven91/sohra_bot/internal/entities"
+	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
 
 type InlineHandler struct {
