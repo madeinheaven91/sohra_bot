@@ -5,26 +5,30 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"github.com/madeinheaven91/sohra_bot/common/dict"
 )
 
-var mainKeyboard = &models.ReplyKeyboardMarkup{
-	Keyboard: [][]models.KeyboardButton{
-		{
-			{Text: "Help"},
-			{Text: "My memes"},
-		},
-	},
-	ResizeKeyboard: true,
+func mainKB(lang string) *models.ReplyKeyboardMarkup {
+    return &models.ReplyKeyboardMarkup{
+        Keyboard: [][]models.KeyboardButton{
+            {
+                {Text: dict.G(lang, dict.KbHelp)},
+                {Text: dict.G(lang, dict.KbMyMemes)},
+            },
+        },
+        ResizeKeyboard: true,
+    }
 }
 
 func HandleStart(ctx context.Context, b *bot.Bot, update *models.Update) {
 	if update.Message == nil || update.Message.Chat.Type != "private" {
 		return
 	}
+	lang := update.Message.From.LanguageCode
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:      update.Message.Chat.ID,
-		Text:        startMessage,
-		ReplyMarkup: mainKeyboard,
+		Text:        dict.G(lang, dict.Start),
+		ReplyMarkup: mainKB(lang),
 	})
 }
 
@@ -32,26 +36,10 @@ func HandleShowHelp(ctx context.Context, b *bot.Bot, update *models.Update) {
 	if update.Message == nil || update.Message.Chat.Type != "private" {
 		return
 	}
+	lang := update.Message.From.LanguageCode
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: update.Message.Chat.ID,
-		Text:   helpMessage,
+		Text:   dict.G(lang, dict.Help),
+		ReplyMarkup: mainKB(lang),
 	})
 }
-
-const startMessage = `
-Welcome! 👋
-
-Just send me a picture, video or audio and I will save it for you to use later!
-
-To search for a saved meme, start typing @hvnsohra_bot and a search query, then select your desired meme from the list.
-
-You can also add me to a group for you to add new memes easier! Just give me an access to messages, reply to a funny picture, enter meme's description and mention me.
-`
-
-const helpMessage = `
-Just send me a picture, video or audio and I will save it for you to use later!
-
-To search for a saved meme, start typing @hvnsohra_bot and a search query, then select your desired meme from the list.
-
-You can also add me to a group for you to add new memes easier! Just give me an access to messages, reply to a funny picture, enter meme's description and mention me.
-`

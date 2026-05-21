@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"github.com/madeinheaven91/sohra_bot/common/dict"
 	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
 
@@ -29,11 +30,12 @@ func (h *SaveCallbackHandler) Handle(ctx context.Context, b *bot.Bot, update *mo
 		return
 	}
 
+	lang := cb.From.LanguageCode
 	rawID := strings.TrimPrefix(cb.Data, SaveCallbackPrefix)
 	memeID, err := strconv.ParseUint(rawID, 10, 64)
 	if err != nil {
 		log.Printf("SaveCallback: invalid meme id %q: %v", rawID, err)
-		answer(ctx, b, cb.ID, "Invalid meme.")
+		answer(ctx, b, cb.ID, dict.G(lang, dict.ErrInvalid))
 		return
 	}
 
@@ -42,15 +44,15 @@ func (h *SaveCallbackHandler) Handle(ctx context.Context, b *bot.Bot, update *mo
 	if err != nil {
 		var dupErr *usecases.ErrDuplicateMeme
 		if errors.As(err, &dupErr) {
-			answer(ctx, b, cb.ID, fmt.Sprintf("Already saved with keywords: %s", dupErr.Keywords))
+			answer(ctx, b, cb.ID, fmt.Sprintf(dict.G(lang, dict.ErrMemeExists), dupErr.Keywords))
 		} else {
 			log.Printf("SaveCallback CopyMeme error for user %d: %v", userID, err)
-			answer(ctx, b, cb.ID, "Failed to save. Please try again.")
+			answer(ctx, b, cb.ID, dict.G(lang, dict.ErrSaveFail))
 		}
 		return
 	}
 
-	answer(ctx, b, cb.ID, "Meme saved!")
+	answer(ctx, b, cb.ID, dict.G(lang, dict.Save))
 }
 
 func answer(ctx context.Context, b *bot.Bot, callbackID, text string) {

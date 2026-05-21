@@ -8,24 +8,33 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"github.com/madeinheaven91/sohra_bot/common/dict"
 	"github.com/madeinheaven91/sohra_bot/internal/entities"
 	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
 
 const (
-	listPageSize     = 10
-	ListPagePrefix   = "list_page:"
-	ListViewPrefix   = "list_view:"
-	ListBackPrefix   = "list_back:"
-	ListDeletePrefix      = "list_delete"
-	ListDeleteMemePrefix  = "list_delete_meme:"
+	listPageSize         = 10
+	ListPagePrefix       = "list_page:"
+	ListViewPrefix       = "list_view:"
+	ListBackPrefix       = "list_back:"
+	ListDeletePrefix     = "list_delete"
+	ListDeleteMemePrefix = "list_delete_meme:"
+	ListEditPrefix       = "list_edit:"
 )
 
+type pendingEditEntry struct {
+	memeID uint
+	page   int
+}
+
 type ListHandler struct {
-	usecase *usecases.MemeUsecase
+	usecase     *usecases.MemeUsecase
+	pendingEdit sync.Map // int64 userID -> pendingEditEntry
 }
 
 func NewListHandler(usecase *usecases.MemeUsecase) *ListHandler {
@@ -36,7 +45,9 @@ func (h *ListHandler) HandleShowList(ctx context.Context, b *bot.Bot, update *mo
 	if update.Message == nil || update.Message.Chat.Type != "private" {
 		return
 	}
-	h.sendListPage(ctx, b, update.Message.Chat.ID, update.Message.From.ID, 0)
+
+	lang := update.Message.From.LanguageCode
+	h.sendListPage(ctx, b, update.Message.Chat.ID, update.Message.From.ID, 0, lang)
 }
 
 func (h *ListHandler) HandlePageCallback(ctx context.Context, b *bot.Bot, update *models.Update) {
@@ -66,7 +77,7 @@ func (h *ListHandler) HandlePageCallback(ctx context.Context, b *bot.Bot, update
 	_, _ = b.EditMessageText(ctx, &bot.EditMessageTextParams{
 		ChatID:      msg.Chat.ID,
 		MessageID:   msg.ID,
-		Text:        formatListText(memes, page, total),
+		Text:        formatListText(memes, page, total, msg.From.LanguageCode),
 		ParseMode:   models.ParseModeHTML,
 		ReplyMarkup: listKeyboard(memes, page, total),
 	})
@@ -116,11 +127,9 @@ func (h *ListHandler) HandleViewCallback(ctx context.Context, b *bot.Bot, update
 	backKb := &models.InlineKeyboardMarkup{
 		InlineKeyboard: [][]models.InlineKeyboardButton{
 			{
-				// Go back button
 				{Text: "⬅️", CallbackData: ListBackPrefix + strconv.Itoa(page)},
-				// Delete button
+				{Text: "✏️", CallbackData: fmt.Sprintf("%s%d:%d", ListEditPrefix, meme.ID, page)},
 				{Text: "💔", CallbackData: fmt.Sprintf("%s%d:%d", ListDeleteMemePrefix, meme.ID, page)},
-
 			},
 		},
 	}
@@ -171,7 +180,7 @@ func (h *ListHandler) HandleDeleteMemeCallback(ctx context.Context, b *bot.Bot, 
 
 	if err := h.usecase.DeleteMeme(cb.From.ID, uint(memeID)); err != nil {
 		log.Printf("DeleteMeme error for user %d: %v", cb.From.ID, err)
-		answer(ctx, b, cb.ID, "Failed to delete meme.")
+		answer(ctx, b, cb.ID, dict.G(cb.From.LanguageCode, dict.ErrDeleteFail))
 		return
 	}
 
@@ -180,7 +189,7 @@ func (h *ListHandler) HandleDeleteMemeCallback(ctx context.Context, b *bot.Bot, 
 			ChatID:    msg.Chat.ID,
 			MessageID: msg.ID,
 		})
-		h.sendListPage(ctx, b, msg.Chat.ID, cb.From.ID, page)
+		h.sendListPage(ctx, b, msg.Chat.ID, cb.From.ID, page, msg.From.LanguageCode)
 	}
 	answer(ctx, b, cb.ID, "")
 }
@@ -208,11 +217,80 @@ func (h *ListHandler) HandleBackCallback(ctx context.Context, b *bot.Bot, update
 		MessageID: msg.ID,
 	})
 
-	h.sendListPage(ctx, b, msg.Chat.ID, cb.From.ID, page)
+	h.sendListPage(ctx, b, msg.Chat.ID, cb.From.ID, page, cb.From.LanguageCode)
 	answer(ctx, b, cb.ID, "")
 }
 
-func (h *ListHandler) sendListPage(ctx context.Context, b *bot.Bot, chatID any, userID int64, page int) {
+func (h *ListHandler) HandleEditCallback(ctx context.Context, b *bot.Bot, update *models.Update) {
+	cb := update.CallbackQuery
+	if cb == nil {
+		return
+	}
+
+	parts := strings.SplitN(strings.TrimPrefix(cb.Data, ListEditPrefix), ":", 2)
+	if len(parts) != 2 {
+		answer(ctx, b, cb.ID, "")
+		return
+	}
+	memeID, err := strconv.ParseUint(parts[0], 10, 64)
+	if err != nil {
+		answer(ctx, b, cb.ID, "")
+		return
+	}
+	page, err := strconv.Atoi(parts[1])
+	if err != nil {
+		answer(ctx, b, cb.ID, "")
+		return
+	}
+
+	msg := cbMessage(cb)
+	if msg == nil {
+		answer(ctx, b, cb.ID, "")
+		return
+	}
+
+	h.pendingEdit.Store(cb.From.ID, pendingEditEntry{memeID: uint(memeID), page: page})
+
+	_, _ = b.DeleteMessage(ctx, &bot.DeleteMessageParams{
+		ChatID:    msg.Chat.ID,
+		MessageID: msg.ID,
+	})
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: msg.Chat.ID,
+		Text:   dict.G(cb.From.LanguageCode, dict.AskNewTitle),
+	})
+	answer(ctx, b, cb.ID, "")
+}
+
+func (h *ListHandler) HandleText(ctx context.Context, b *bot.Bot, update *models.Update) {
+	if update.Message == nil || update.Message.Chat.Type != "private" || update.Message.Text == "" {
+		return
+	}
+	msg := update.Message
+	raw, ok := h.pendingEdit.LoadAndDelete(msg.From.ID)
+	if !ok {
+		return
+	}
+	entry := raw.(pendingEditEntry)
+	lang := msg.From.LanguageCode
+
+	if err := h.usecase.UpdateMemeKeywords(msg.From.ID, entry.memeID, msg.Text); err != nil {
+		log.Printf("UpdateMemeKeywords error for user %d: %v", msg.From.ID, err)
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: msg.Chat.ID,
+			Text:   dict.G(lang, dict.ErrEditFail),
+		})
+		return
+	}
+
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: msg.Chat.ID,
+		Text:   dict.G(lang, dict.EditSuccess),
+	})
+	h.sendListPage(ctx, b, msg.Chat.ID, msg.From.ID, entry.page, lang)
+}
+
+func (h *ListHandler) sendListPage(ctx context.Context, b *bot.Bot, chatID any, userID int64, page int, lang string) {
 	memes, total, err := h.usecase.ListMemes(userID, page, listPageSize)
 	if err != nil {
 		log.Printf("ListMemes error: %v", err)
@@ -222,23 +300,23 @@ func (h *ListHandler) sendListPage(ctx context.Context, b *bot.Bot, chatID any, 
 	if total == 0 {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: chatID,
-			Text:   "You have no saved memes yet.",
+			Text:   dict.G(lang, dict.ErrNoMemesYet),
 		})
 		return
 	}
 
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:      chatID,
-		Text:        formatListText(memes, page, total),
+		Text:        formatListText(memes, page, total, lang),
 		ParseMode:   models.ParseModeHTML,
 		ReplyMarkup: listKeyboard(memes, page, total),
 	})
 }
 
-func formatListText(memes []entities.Meme, page int, total int64) string {
+func formatListText(memes []entities.Meme, page int, total int64, lang string) string {
 	totalPages := int(math.Ceil(float64(total) / float64(listPageSize)))
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "Your memes (page %d/%d):\n\n", page+1, totalPages)
+	fmt.Fprintf(&sb, dict.G(lang, dict.ListHeader), page+1, totalPages)
 	for i, m := range memes {
 		fmt.Fprintf(&sb, "%d. <b>%s</b> — %s — %s\n",
 			page*listPageSize+i+1,

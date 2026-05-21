@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"github.com/madeinheaven91/sohra_bot/common/dict"
 	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
 
@@ -44,20 +45,22 @@ func (h *GroupMemeHandler) Handle(ctx context.Context, b *bot.Bot, update *model
 	}
 
 	userID := msg.From.ID
+	lang := msg.From.LanguageCode
+
 	_, err := h.usecase.AddMeme(userID, fileID, mediaType, keywords)
 	if err != nil {
 		var dupErr *usecases.ErrDuplicateMeme
 		if errors.As(err, &dupErr) {
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 				ChatID:          msg.Chat.ID,
-				Text:            fmt.Sprintf("This meme already exists with keywords: %s", dupErr.Keywords),
+				Text:            fmt.Sprintf(dict.G(lang, dict.ErrMemeExists), dupErr.Keywords),
 				ReplyParameters: &models.ReplyParameters{MessageID: msg.ID},
 			})
 		} else {
 			log.Printf("GroupMemeHandler AddMeme error for user %d: %v", userID, err)
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 				ChatID:          msg.Chat.ID,
-				Text:            "Failed to save the meme. Please try again.",
+				Text:            dict.G(lang, dict.ErrSaveFail),
 				ReplyParameters: &models.ReplyParameters{MessageID: msg.ID},
 			})
 		}
@@ -66,7 +69,7 @@ func (h *GroupMemeHandler) Handle(ctx context.Context, b *bot.Bot, update *model
 
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:          msg.Chat.ID,
-		Text:            fmt.Sprintf("Meme saved with keywords: %s", keywords),
+		Text:            fmt.Sprintf(dict.G(lang, dict.SaveSuccess), keywords),
 		ReplyParameters: &models.ReplyParameters{MessageID: msg.ID},
 	})
 }

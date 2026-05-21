@@ -14,7 +14,7 @@ var Cfg Config
 
 type Config struct {
 	Environment environment
-	Server      serverConfig
+	Bot         botConfig
 }
 
 type environment string
@@ -29,13 +29,14 @@ var environmentMap = map[string]environment{
 	"production": Production,
 }
 
-type serverConfig struct {
-	BotToken string
-	DBUrl    string
+type botConfig struct {
+	BotToken    string
+	BotUsername string
+	DBUrl       string
 }
 
 func Init() {
-	Cfg.Server = serverConfig{}
+	Cfg.Bot = botConfig{}
 
 	Cfg.Environment = parseEnvironment()
 
@@ -44,7 +45,8 @@ func Init() {
 		initFromEnvFile()
 	}
 
-	Cfg.Server.BotToken = parseEnvString("BOT_TOKEN", "null")
+	Cfg.Bot.BotToken = parseEnvString("BOT_TOKEN", "null")
+	Cfg.Bot.BotUsername = parseEnvString("BOT_USERNAME", "null")
 
 	pgUser := parseEnvString("POSTGRES_USER", "null")
 	pgPassword := parseEnvString("POSTGRES_PASSWORD", "null")
@@ -52,7 +54,7 @@ func Init() {
 	pgPort := parseEnvString("POSTGRES_PORT", "null")
 	pgDB := parseEnvString("POSTGRES_DB", "null")
 
-	Cfg.Server.DBUrl = fmt.Sprintf("postgres://%s:%s@%s:%s/%s", pgUser, pgPassword, pgHost, pgPort, pgDB)
+	Cfg.Bot.DBUrl = fmt.Sprintf("postgres://%s:%s@%s:%s/%s", pgUser, pgPassword, pgHost, pgPort, pgDB)
 }
 
 func initFromEnvFile() {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"github.com/madeinheaven91/sohra_bot/common/dict"
 	"github.com/madeinheaven91/sohra_bot/internal/entities"
 	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
@@ -25,6 +26,7 @@ func (h *InlineHandler) Handle(ctx context.Context, b *bot.Bot, update *models.U
 	}
 	query := update.InlineQuery
 	userID := query.From.ID
+	lang := query.From.LanguageCode
 
 	memes, err := h.usecase.SearchMemes(userID, query.Query)
 	if err != nil {
@@ -37,9 +39,9 @@ func (h *InlineHandler) Handle(ctx context.Context, b *bot.Bot, update *models.U
 		results = []models.InlineQueryResult{
 			&models.InlineQueryResultArticle{
 				ID:    "no_results",
-				Title: "No memes found",
+				Title: dict.G(lang, dict.ErrMemesNotFound),
 				InputMessageContent: &models.InputTextMessageContent{
-					MessageText: "No memes found",
+					MessageText: dict.G(lang, dict.ErrMemesNotFound),
 				},
 			},
 		}

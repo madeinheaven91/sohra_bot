@@ -73,6 +73,19 @@ func (u *MemeUsecase) CopyMeme(userID int64, sourceMemeID uint) error {
 	return err
 }
 
+// UpdateMemeKeywords updates the keywords of a meme, verifying it belongs to userID.
+func (u *MemeUsecase) UpdateMemeKeywords(userID int64, memeID uint, keywords string) error {
+	meme, err := u.dao.GetByID(memeID)
+	if err != nil {
+		return err
+	}
+	if meme.OwnerID != userID {
+		return errors.New("meme does not belong to user")
+	}
+	meme.Keywords = keywords
+	return u.dao.Update(meme)
+}
+
 // DeleteMeme deletes a meme by ID, verifying it belongs to userID.
 func (u *MemeUsecase) DeleteMeme(userID int64, memeID uint) error {
 	meme, err := u.dao.GetByID(memeID)

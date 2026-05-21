@@ -3,13 +3,14 @@ package handlers
 import (
 	"context"
 	"errors"
-	"html"
 	"fmt"
+	"html"
 	"log"
 	"sync"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
+	"github.com/madeinheaven91/sohra_bot/common/dict"
 	"github.com/madeinheaven91/sohra_bot/internal/usecases"
 )
 
@@ -37,6 +38,7 @@ func (h *DMMemeHandler) Handle(ctx context.Context, b *bot.Bot, update *models.U
 	}
 
 	userID := msg.From.ID
+	lang := msg.From.LanguageCode
 
 	// If user has a pending file and sends text — save the meme
 	if msg.Text != "" {
@@ -48,20 +50,20 @@ func (h *DMMemeHandler) Handle(ctx context.Context, b *bot.Bot, update *models.U
 				if errors.As(err, &dupErr) {
 					_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 						ChatID: msg.Chat.ID,
-						Text:   fmt.Sprintf("This meme already exists with keywords: %s", dupErr.Keywords),
+						Text:   fmt.Sprintf(dict.G(lang, dict.ErrMemeExists), dupErr.Keywords),
 					})
 				} else {
 					log.Printf("AddMeme error for user %d: %v", userID, err)
 					_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 						ChatID: msg.Chat.ID,
-						Text:   "Failed to save the meme. Please try again.",
+						Text:   dict.G(lang, dict.ErrSaveFail),
 					})
 				}
 				return
 			}
 			_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
-				ChatID: msg.Chat.ID,
-				Text:   fmt.Sprintf("Meme saved as <b>\"%s\"</b>!", html.EscapeString(msg.Text)),
+				ChatID:    msg.Chat.ID,
+				Text: fmt.Sprintf(dict.G(lang, dict.SaveSuccess), html.EscapeString(msg.Text)),
 				ParseMode: models.ParseModeHTML,
 			})
 			return
@@ -77,7 +79,7 @@ func (h *DMMemeHandler) Handle(ctx context.Context, b *bot.Bot, update *models.U
 	h.pending.Store(userID, pendingMeme{fileID: fileID, mediaType: mediaType})
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: msg.Chat.ID,
-		Text:   "Got it! Now send me the keywords for this meme.",
+		Text:   dict.G(lang, dict.AskTitle),
 	})
 }
 
