@@ -115,9 +115,6 @@ You can also add me to a group for you to add new memes easier! Just give me an 
 
 Меня также можно добаить в группу, чтобы сохранять мемы было легче! Добавь меня в группу, дай доступ к сообщениям, ответь на смешную картинку и введи название с упоминанием меня.
 `, u)
-
-	fmt.Println(dict)
-
 }
 
 // G returns the message for the given lang and msg code.
